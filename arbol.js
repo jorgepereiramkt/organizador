@@ -26,7 +26,7 @@ function grupos() {
   for (const [g, nom] of [['agency', '🏢 Agencia'], ['mine', '🔒 Mis clientes']]) {
     if (S.group !== 'all' && S.group !== g) continue;
     const cs = S.clients.filter(c => c.group === g && !O.isApartado(c))
-      .map(c => ({ c, ts: T.filter(t => O.cliEf(t) === c.id) })).filter(x => x.ts.length)
+      .map(c => ({ c, ts: T.filter(t => O.cliEf(t) === c.id) }))   // salen todos, aunque no tengan tareas (columna vertebral)
       .sort((a, b) => { const ia = g === 'agency' && O.esInterno(a.c) ? 1 : 0, ib = g === 'agency' && O.esInterno(b.c) ? 1 : 0; if (ia !== ib) return ia - ib;
         const ka = O.ordenFact(a.c), kb = O.ordenFact(b.c); return kb.v - ka.v || ka.k - kb.k || a.c.name.localeCompare(b.c.name, 'es'); });
     if (cs.length) out.push({ g, nom, cs, col: g === 'mine' ? O.GROUP.mine.color : O.GROUP.agency.color, n: cs.reduce((s, x) => s + x.ts.length, 0) });
@@ -78,7 +78,7 @@ function bloque({ c, ts }) {
   if (L) lin.push([X.c, cy, X.rL + W.r, cy, cc]);
   if (R) lin.push([X.c + W.c, cy, X.rR, cy, cc]);
   const nh = ts.filter(esHoy).length;
-  nodos.push({ tipo: 'c', x: X.c, y: cy, col: cc, txt: (c.proyecto ? '📁 ' : '') + c.name, sub: `${nh ? '☀️ ' + nh + ' hoy · ' : ''}${ts.length - nh} futuras`, id: 'c:' + c.id, cid: c.id, pleg });
+  nodos.push({ tipo: 'c', x: X.c, y: cy, col: cc, txt: (c.proyecto ? '📁 ' : '') + c.name, sub: ts.length ? `${nh ? '☀️ ' + nh + ' hoy · ' : ''}${ts.length - nh} futuras` : 'sin tareas · ＋ para añadir', id: 'c:' + c.id, cid: c.id, pleg });
   return { nodos, lineas: lin, alto: Math.max(alto, hc), cid: c.id, todo };
 }
 
