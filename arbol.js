@@ -13,12 +13,18 @@ const UCOL = { super: '#FF3B30', alta: '#FF8A00', normal: '#F5B400', baja: '#34C
 const UCORTO = { super: 'Súper', alta: 'Urgente', normal: 'Media', baja: 'Baja' };
 const HOYC = '#F5B400';
 // posiciones (en espejo): tareas de hoy | urgencia | ☀️ Hoy | CLIENTE | 🗓 Futuras | urgencia | tareas futuras
-const W = { t: 236, u: 108, r: 96, c: 168 };
-const X = { uL: 0, tL: 134, rL: 396, c: 520, rR: 716, tR: 840, uR: 1102 };
-const ANCHO = X.uR + W.u, PAD = 40, FILA = 30;
+// Si hay tareas de días pasados sin hacer, se añade a la IZQUIERDA del todo otro árbol: ⏪ Pasadas (urgencia | tarea | cliente)
+const W = { t: 236, u: 108, r: 96, c: 168, rp: 150 };
+const PAS = 620;   // ancho que ocupa el bloque de pasadas
+let X, ANCHO;
+const ponX = off => { X = { uP: 0, tP: 134, rP: 396, uL: off, tL: off + 134, rL: off + 396, c: off + 520, rR: off + 716, tR: off + 840, uR: off + 1102 }; ANCHO = X.uR + W.u; };
+ponX(0);
+const PAD = 40, FILA = 30;
 const lineasTxt = (txt, ancho, px = 6.9) => Math.max(1, Math.ceil(String(txt || '').length * px / (ancho - 26)));
 const altoT = t => 12 + lineasTxt(t, W.t - 28) * 17;   // -28: el círculo para marcarla hecha
 const esHoy = t => t.today === O.today() || (S.slots && S.slots[t.id] && S.slots[t.id].day === O.today());
+const diaPlan = t => [t.today, ((S.slots || {})[t.id] || {}).day].filter(Boolean).sort().pop();
+const esPasada = t => !esHoy(t) && !!diaPlan(t) && diaPlan(t) < O.today();   // marcada para un día que ya pasó y sin hacer
 
 function grupos() {
   const T = O.visibleTasks().filter(t => !t.ia && t.status !== 'done');
@@ -31,11 +37,14 @@ function grupos() {
         const ka = O.ordenFact(a.c), kb = O.ordenFact(b.c); return kb.v - ka.v || ka.k - kb.k || a.c.name.localeCompare(b.c.name, 'es'); });
     if (cs.length) out.push({ g, nom, cs, col: g === 'mine' ? O.GROUP.mine.color : O.GROUP.agency.color, n: cs.reduce((s, x) => s + x.ts.length, 0) });
   }
-  return { out, total: T.length };
+  return { out, total: T.length, npas: out.reduce((n, g) => n + g.cs.reduce((m, x) => m + x.ts.filter(esPasada).length, 0), 0) };
 }
 // Un lado del árbol de un cliente (hoy = izquierda, resto = derecha), en coordenadas propias
-function lado(k, sub, todo, cc) {
-  const izq = k === 'hoy', nodos = [], lin = [];
+function lado(k, sub, todo, cc, nom) {
+  const izq = k !== 'resto', pas = k === 'pasado', nodos = [], lin = [];
+  const P = pas ? { u: X.uP, t: X.tP, r: X.rP, w: W.rp } : izq ? { u: X.uL, t: X.tL, r: X.rL, w: W.r } : { u: X.uR, t: X.tR, r: X.rR, w: W.r };
+  const LC = pas ? 'rgba(200,70,60,.45)' : null;   // líneas apagadas en las pasadas
+  if (pas) todo = false;
   const us = [];
   for (const [u, info] of Object.entries(O.URG)) {
     const tu = sub.filter(t => (O.URG[t.priority] ? t.priority : 'normal') === u).sort(O.byOrder);
@@ -45,31 +54,33 @@ function lado(k, sub, todo, cc) {
   let y = 0;
   for (const x of us) {
     const y0 = y; let yy = y; const ys = [];
-    for (const t of x.tu) { const h = altoT(t.title); ys.push(yy + h / 2); yy += h + 5; }
+    for (const t of x.tu) { const h = altoT(pas ? 'xxxxxxxxxxx ' + t.title : t.title); ys.push(yy + h / 2); yy += h + 5; }
     const usado = x.tu.length ? yy - y - 5 : FILA;
     x.y = y0 + usado / 2;
     x.tu.forEach((t, i) => {
-      nodos.push({ tipo: 't', t, x: izq ? X.tL : X.tR, y: ys[i], col: UCOL[x.u], hoy: izq, cc });
-      lin.push(izq ? [X.tL, ys[i], X.uL + W.u, x.y, UCOL[x.u]] : [X.tR + W.t, ys[i], X.uR, x.y, UCOL[x.u]]);   // tarea → su urgencia (por fuera)
+      nodos.push({ tipo: 't', t, x: P.t, y: ys[i], col: UCOL[x.u], hoy: k === 'hoy', pas, izq, cc });
+      lin.push(izq ? [P.t, ys[i], P.u + W.u, x.y, LC || UCOL[x.u]] : [P.t + W.t, ys[i], P.u, x.y, UCOL[x.u]]);   // tarea → su urgencia (por fuera)
     });
-    nodos.push({ tipo: 'u', x: izq ? X.uL : X.uR, y: x.y, col: UCOL[x.u], txt: `${x.info.icon} ${UCORTO[x.u]}`, n: x.tu.length, drop: `${k}:${x.u}`, vacio: !x.tu.length });
+    nodos.push({ tipo: 'u', x: P.u, y: x.y, col: UCOL[x.u], txt: `${x.info.icon} ${UCORTO[x.u]}`, n: x.tu.length, drop: `${k}:${x.u}`, vacio: !x.tu.length, pas, nodrop: pas });
     y += usado + 8;
   }
   const alto = y - 8, ry = (us[0].y + us[us.length - 1].y) / 2;
-  nodos.push({ tipo: 'r', x: izq ? X.rL : X.rR, y: ry, col: cc, txt: izq ? '☀️ Hoy' : '🗓 Futuras', n: sub.length, drop: k, vacio: !sub.length, hoy: izq });
+  nodos.push({ tipo: 'r', x: P.r, y: ry, col: pas ? '#c8463c' : cc, txt: pas ? '⏪ ' + nom : izq ? '☀️ Hoy' : '🗓 Futuras', n: sub.length, drop: k, vacio: !sub.length, hoy: k === 'hoy', pas, nodrop: pas, w: P.w });
   // Hoy/Futuras → cada tarea; si una urgencia está vacía (al arrastrar), la rama va directa a ella
-  for (const n of nodos) if (n.tipo === 't') lin.push(izq ? [X.rL, ry, X.tL + W.t, n.y, cc] : [X.rR + W.r, ry, X.tR, n.y, cc]);
-  for (const x of us) if (!x.tu.length) lin.push(izq ? [X.rL, ry, X.uL + W.u, x.y, 'rgba(128,128,128,.5)', true] : [X.rR + W.r, ry, X.uR, x.y, 'rgba(128,128,128,.5)', true]);
+  for (const n of nodos) if (n.tipo === 't') lin.push(izq ? [P.r, ry, P.t + W.t, n.y, LC || cc] : [P.r + P.w, ry, P.t, n.y, cc]);
+  for (const x of us) if (!x.tu.length) lin.push(izq ? [P.r, ry, P.u + W.u, x.y, 'rgba(128,128,128,.5)', true] : [P.r + P.w, ry, P.u, x.y, 'rgba(128,128,128,.5)', true]);
   return { nodos, lin, alto, ry };
 }
 function bloque({ c, ts }) {
   const cc = O.clientColor(c), todo = !!(mover && ts.some(t => t.id === mover)), pleg = plegados.has('c:' + c.id) && !todo;
   const hc = 30 + lineasTxt(c.name, W.c, 7.4) * 17;
-  const L = pleg ? null : lado('hoy', ts.filter(esHoy), todo, cc), R = pleg ? null : lado('resto', ts.filter(t => !esHoy(t)), todo, cc);
-  const cy = Math.max(hc / 2, L ? L.ry : 0, R ? R.ry : 0);
+  const tp = ts.filter(esPasada);
+  const L = pleg ? null : lado('hoy', ts.filter(esHoy), todo, cc), R = pleg ? null : lado('resto', ts.filter(t => !esHoy(t) && !esPasada(t)), todo, cc);
+  const Pz = pleg || !tp.length ? null : lado('pasado', tp, false, cc, c.name);
+  const cy = Math.max(hc / 2, L ? L.ry : 0, R ? R.ry : 0, Pz ? Pz.ry : 0);
   const nodos = [], lin = [];
   let alto = cy + hc / 2;
-  for (const s of [L, R]) {
+  for (const s of [L, R, Pz]) {
     if (!s) continue; const o = cy - s.ry;
     for (const n of s.nodos) nodos.push({ ...n, y: n.y + o });
     for (const l of s.lin) lin.push([l[0], l[1] + o, l[2], l[3] + o, l[4], l[5]]);
@@ -77,20 +88,22 @@ function bloque({ c, ts }) {
   }
   if (L) lin.push([X.c, cy, X.rL + W.r, cy, cc]);
   if (R) lin.push([X.c + W.c, cy, X.rR, cy, cc]);
-  const nh = ts.filter(esHoy).length;
-  nodos.push({ tipo: 'c', x: X.c, y: cy, col: cc, txt: (c.proyecto ? '📁 ' : '') + c.name, sub: ts.length ? `${nh ? '☀️ ' + nh + ' hoy · ' : ''}${ts.length - nh} futuras` : 'sin tareas · ＋ para añadir', id: 'c:' + c.id, cid: c.id, pleg });
+  const nh = ts.filter(esHoy).length, np = tp.length;
+  nodos.push({ tipo: 'c', x: X.c, y: cy, col: cc, txt: (c.proyecto ? '📁 ' : '') + c.name, sub: ts.length ? `${np ? '⏪ ' + np + ' · ' : ''}${nh ? '☀️ ' + nh + ' hoy · ' : ''}${ts.length - nh - np} futuras` : 'sin tareas · ＋ para añadir', id: 'c:' + c.id, cid: c.id, pleg });
   return { nodos, lineas: lin, alto: Math.max(alto, hc), cid: c.id, todo };
 }
 
 function arbol(enCal) {
   if (enCal) O.setToolbar('Árbol', 'hoy a la izquierda · futuras a la derecha', `<div class="modes"><button class="chip" data-dmode="foco" aria-pressed="false">🎯 Foco</button><button class="chip" data-dmode="semana" aria-pressed="false">Semana</button><button class="chip" data-dmode="arbol" aria-pressed="true">🌳 Árbol</button><button class="chip" data-dmode="diario" aria-pressed="false">📒 Clientes</button></div>`, 'Arrastra una tarea para moverla · ＋ para añadir');
   else O.setToolbar('Clientes', 'tus tareas en árbol', '', 'Izquierda: hoy · derecha: futuras · arrastra una tarea para moverla');
-  const { out, total } = grupos();
+  const { out, total, npas } = grupos();
+  ponX(npas ? PAS : 0);
   let html = '', lin = '', y = 70;
   const anchoT = ANCHO + PAD * 2;
   // títulos de las dos mitades
   html += `<div class="ar-mitad hoy" style="left:${PAD + X.uL}px;top:22px;width:${X.rL + W.r - X.uL}px">☀️ HOY</div>
     <div class="ar-mitad fut" style="left:${PAD + X.rR}px;top:22px;width:${X.uR + W.u - X.rR}px">🗓 FUTURAS</div>
+    ${npas ? `<div class="ar-mitad pas" style="left:${PAD + X.uP}px;top:22px;width:${X.rP + W.rp - X.uP}px">⏪ PASADAS SIN HACER · ${npas}</div>` : ''}
     <div class="an an-0" style="left:${PAD + X.c}px;top:40px;width:${W.c}px"><b>🌳 Mis tareas</b><small>${total} pendientes</small></div>`;
   const zonas = [];
   const pinta = (bl, y0) => {
@@ -100,11 +113,11 @@ function arbol(enCal) {
         lin += `<path d="M${PAD + x1} ${by + y1} C${PAD + m} ${by + y1} ${PAD + m} ${by + y2} ${PAD + x2} ${by + y2}" stroke="${col}" ${punt ? 'stroke-dasharray="4 4"' : 'opacity=".8"'}/>`; }
       for (const n of b.nodos) {
         const L = PAD + n.x, T = by + n.y;
-        if (n.tipo === 't') html += `<button type="button" class="an an-t${n.hoy ? ' hoy izq' : ' der'}${n.t.id === mover ? ' moviendo' : ''}" data-atask="${esc(n.t.id)}" style="left:${L}px;top:${T}px;width:${W.t}px;--c:${n.col};--cc:${n.cc || n.col}" title="${esc(n.t.title)}"><i class="ar-chk" data-ahecha="${esc(n.t.id)}" role="checkbox" aria-checked="false" aria-label="Marcar como hecha" title="Marcar como hecha"></i><span>${n.hoy ? '☀️ ' : ''}${esc(n.t.title)}</span></button>`;
+        if (n.tipo === 't') html += `<button type="button" class="an an-t${n.pas ? ' pas izq' : n.hoy ? ' hoy izq' : ' der'}${n.t.id === mover ? ' moviendo' : ''}" data-atask="${esc(n.t.id)}" style="left:${L}px;top:${T}px;width:${W.t}px;--c:${n.col};--cc:${n.cc || n.col}" title="${esc(n.t.title)}"><i class="ar-chk" data-ahecha="${esc(n.t.id)}" role="checkbox" aria-checked="false" aria-label="Marcar como hecha" title="Marcar como hecha"></i><span>${n.hoy ? '☀️ ' : ''}${n.pas ? `<em>${esc(O.dayLabel(diaPlan(n.t)))}</em> ` : ''}${esc(n.t.title)}</span></button>`;
         else if (n.tipo === 'c') html += `<button type="button" class="an an-2${n.pleg ? ' pleg' : ''}" data-anodo="${esc(n.id)}" style="left:${L}px;top:${T}px;width:${W.c}px;--c:${n.col}"><b>${esc(n.txt)}</b><small>${esc(n.sub)}</small>${n.pleg ? '<i>＋</i>' : ''}</button>
           <button type="button" class="ar-mas izq" data-amas="${esc(n.cid)}|hoy" style="left:${L - 15}px;top:${T}px;--cc:${n.col}" title="Añadir tarea para hoy" aria-label="Añadir tarea para hoy">＋</button>
           <button type="button" class="ar-mas der" data-amas="${esc(n.cid)}|resto" style="left:${L + W.c - 15}px;top:${T}px" title="Añadir tarea para más adelante" aria-label="Añadir tarea para más adelante">＋</button>`;
-        else html += `<div class="an an-${n.tipo === 'r' ? 3 : 4}${n.hoy ? ' hoy' : ''}${n.vacio ? ' vacio' : ''}${b.todo ? ' destino' : ''}" ${b.todo ? `data-adrop="${esc(b.cid)}|${n.drop}"` : ''} style="left:${L}px;top:${T}px;width:${n.tipo === 'r' ? W.r : W.u}px;--c:${n.col}"><b>${esc(n.txt)}</b><small>${n.n}</small></div>`;
+        else { const dz = b.todo && !n.nodrop; html += `<div class="an an-${n.tipo === 'r' ? 3 : 4}${n.hoy ? ' hoy' : ''}${n.pas ? ' pas' : ''}${n.vacio ? ' vacio' : ''}${dz ? ' destino' : ''}" ${dz ? `data-adrop="${esc(b.cid)}|${n.drop}"` : ''} style="left:${L}px;top:${T}px;width:${n.tipo === 'r' ? (n.w || W.r) : W.u}px;--c:${n.col}"><b>${esc(n.txt)}</b><small>${n.n}</small></div>`; }
       }
       by += b.alto + 26;
     }
@@ -244,7 +257,7 @@ function suelta(id, destino) {
   const antes = O.snap(t), hoy = O.today();
   if (u && O.URG[u]) t.priority = u;
   if (k === 'hoy') t.today = hoy;
-  if (k === 'resto') { if (t.today === hoy) t.today = null; if (S.slots[t.id] && S.slots[t.id].day === hoy) delete S.slots[t.id]; }
+  if (k === 'resto') { if (t.today && t.today <= hoy) t.today = null; if (S.slots[t.id] && S.slots[t.id].day <= hoy) delete S.slots[t.id]; }   // también saca las pasadas
   O.save(); O.render(); O.afterChange(t, antes);
   O.toast(`${k === 'hoy' ? '☀️ Para hoy' : '🗓 Futuras'}${u && O.URG[u] ? ' · ' + O.URG[u].icon + ' ' + O.URG[u].label : ''}`);
 }
