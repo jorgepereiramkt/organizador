@@ -432,7 +432,7 @@ O.views.dia = function(){
   const procMap = P().proc || {}, inProc = t => !!procMap[t.id];
   const procTs = T.filter(t => t.status !== 'done' && inProc(t)).sort((a,b) => procMap[a.id].localeCompare(procMap[b.id]) || O.byOrder(a,b));
   const pend = T.filter(t => t.status !== 'done' && !t.ia && !slotted(t) && !inProc(t)).sort(O.byOrder);
-  const isLeft = t => { const sl = S.slots[t.id]; return !!((sl && sl.day < planDay) || (t.today && t.today < planDay)); };
+  const isLeft = t => { const sl = S.slots[t.id]; if (t.today && t.today >= planDay) return false; return !!((sl && sl.day < planDay) || (t.today && t.today < planDay)); };
   const left = pend.filter(isLeft).sort((a,b) => O.urgRank(a) - O.urgRank(b) || O.byOrder(a,b));
   const rest = pend.filter(t => !isLeft(t) && t.today === planDay);
   const nCol = left.length + rest.length;
@@ -494,7 +494,8 @@ function wkSide(){
   const hoy = O.today(), T = O.visibleTasks().filter(t => t.status !== 'done' && !t.ia && !(P().proc || {})[t.id]);
   const futuro = t => { const sl = S.slots[t.id]; return sl && sl.day >= hoy; };
   const libres = T.filter(t => !futuro(t));
-  const atr = libres.filter(t => { const sl = S.slots[t.id]; return (sl && sl.day < hoy) || (t.today && t.today < hoy) || (t.day && t.day < hoy); });
+  // si la volviste a marcar para hoy (o después), ya no está atrasada aunque tuviera un bloque de un día pasado
+  const atr = libres.filter(t => { const sl = S.slots[t.id]; if (t.today && t.today >= hoy) return false; return (sl && sl.day < hoy) || (t.today && t.today < hoy) || (t.day && t.day < hoy); });
   const hoyTs = libres.filter(t => !atr.includes(t) && (t.today === hoy || t.day === hoy));
   const sin = libres.filter(t => !atr.includes(t) && !hoyTs.includes(t) && !t.day && !t.today);
   const rank = (a, b) => O.urgRank(a) - O.urgRank(b) || O.byOrder(a, b);
