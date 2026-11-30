@@ -225,7 +225,11 @@ const sueltaFin = e => {
   if (e && e.type === 'pointercancel' && arr.on && e.pointerType === 'touch') return;   // el iPad a veces cancela al redibujar: se sigue esperando a que sueltes
   const a = arr; arr = null;
   try { document.documentElement.releasePointerCapture(a.pid); } catch (_) {}
-  if (!a.on) return;   // fue un toque: lo abre el «click»
+  if (!a.on) {   // fue un toque: abre la tarea (con la página «enganchada» al dedo, el «click» ya no llega a la tarjeta)
+    if (e && e.type === 'pointercancel') return;
+    S._arSalto = true; setTimeout(() => { S._arSalto = false; }, 350);
+    O.openEditor && O.openEditor(a.id); return;
+  }
   fantasma && fantasma.remove(); fantasma = null;
   const d = sobre; sobre = null; mover = null; S._arSalto = true;
   if (d) suelta(a.id, d.dataset.adrop); else O.render();
