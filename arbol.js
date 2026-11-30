@@ -17,7 +17,7 @@ const W = { t: 236, u: 108, r: 96, c: 168 };
 const X = { uL: 0, tL: 134, rL: 396, c: 520, rR: 716, tR: 840, uR: 1102 };
 const ANCHO = X.uR + W.u, PAD = 40, FILA = 30;
 const lineasTxt = (txt, ancho, px = 6.9) => Math.max(1, Math.ceil(String(txt || '').length * px / (ancho - 26)));
-const altoT = t => 12 + lineasTxt(t, W.t) * 17;
+const altoT = t => 12 + lineasTxt(t, W.t - 28) * 17;   // -28: el círculo para marcarla hecha
 const esHoy = t => t.today === O.today() || (S.slots && S.slots[t.id] && S.slots[t.id].day === O.today());
 
 function grupos() {
@@ -100,7 +100,7 @@ function arbol(enCal) {
         lin += `<path d="M${PAD + x1} ${by + y1} C${PAD + m} ${by + y1} ${PAD + m} ${by + y2} ${PAD + x2} ${by + y2}" stroke="${col}" ${punt ? 'stroke-dasharray="4 4"' : 'opacity=".8"'}/>`; }
       for (const n of b.nodos) {
         const L = PAD + n.x, T = by + n.y;
-        if (n.tipo === 't') html += `<button type="button" class="an an-t${n.hoy ? ' hoy izq' : ' der'}${n.t.id === mover ? ' moviendo' : ''}" data-atask="${esc(n.t.id)}" style="left:${L}px;top:${T}px;width:${W.t}px;--c:${n.col};--cc:${n.cc || n.col}" title="${esc(n.t.title)}"><span>${n.hoy ? '☀️ ' : ''}${esc(n.t.title)}</span></button>`;
+        if (n.tipo === 't') html += `<button type="button" class="an an-t${n.hoy ? ' hoy izq' : ' der'}${n.t.id === mover ? ' moviendo' : ''}" data-atask="${esc(n.t.id)}" style="left:${L}px;top:${T}px;width:${W.t}px;--c:${n.col};--cc:${n.cc || n.col}" title="${esc(n.t.title)}"><i class="ar-chk" data-ahecha="${esc(n.t.id)}" role="checkbox" aria-checked="false" aria-label="Marcar como hecha" title="Marcar como hecha"></i><span>${n.hoy ? '☀️ ' : ''}${esc(n.t.title)}</span></button>`;
         else if (n.tipo === 'c') html += `<button type="button" class="an an-2${n.pleg ? ' pleg' : ''}" data-anodo="${esc(n.id)}" style="left:${L}px;top:${T}px;width:${W.c}px;--c:${n.col}"><b>${esc(n.txt)}</b><small>${esc(n.sub)}</small>${n.pleg ? '<i>＋</i>' : ''}</button>
           <button type="button" class="ar-mas izq" data-amas="${esc(n.cid)}|hoy" style="left:${L - 15}px;top:${T}px;--cc:${n.col}" title="Añadir tarea para hoy" aria-label="Añadir tarea para hoy">＋</button>
           <button type="button" class="ar-mas der" data-amas="${esc(n.cid)}|resto" style="left:${L + W.c - 15}px;top:${T}px" title="Añadir tarea para más adelante" aria-label="Añadir tarea para más adelante">＋</button>`;
@@ -184,7 +184,7 @@ function init() {
   if (!vista) centra(); else aplica();
   const ptrs = new Map(); let pin = null;
   a.addEventListener('pointerdown', e => {
-    if (e.target.closest('.ar-ctrl, .ar-form, .ar-mas')) return;
+    if (e.target.closest('.ar-ctrl, .ar-form, .ar-mas, .ar-chk')) return;
     const t = e.target.closest('[data-atask]');
     if (t && e.isPrimary && !ptrs.size) { arr = { id: t.dataset.atask, x: e.clientX, y: e.clientY, on: false, txt: t.textContent.trim(), pid: e.pointerId };
       // con el dedo el navegador «engancha» el dedo a la tarjeta; al redibujar el árbol esa tarjeta desaparece y el iPad daba el arrastre por cancelado.
@@ -248,6 +248,7 @@ document.addEventListener('click', e => {
   if (!document.getElementById('arbol') || S._arSalto) return;
   const mas = e.target.closest('[data-amas]'); if (mas) { const [cid, k] = mas.dataset.amas.split('|'); return abreForm(cid, k || 'hoy'); }
   if (e.target.closest('.ar-form')) return;
+  const hc = e.target.closest('[data-ahecha]'); if (hc) return hecha(hc);
   const t = e.target.closest('[data-atask]'); if (t) { O.openEditor && O.openEditor(t.dataset.atask); return; }
   const n = e.target.closest('[data-anodo]'); if (n) { const id = n.dataset.anodo; plegados.has(id) ? plegados.delete(id) : plegados.add(id); lsSet('jp-arbol-pleg2', [...plegados]); return O.render(); }
   const zb = e.target.closest('[data-azoom]'); if (zb) { const a = document.getElementById('arbol'); return zoomEn(+zb.dataset.azoom, a.clientWidth / 2, a.clientHeight / 2); }
@@ -255,6 +256,17 @@ document.addEventListener('click', e => {
   const pl = e.target.closest('[data-apleg]');
   if (pl) { plegados.clear(); if (pl.dataset.apleg === 'todo') S.clients.forEach(c => plegados.add('c:' + c.id)); lsSet('jp-arbol-pleg2', [...plegados]); vista = null; O.render(); }
 });
+
+// ✓ marcar como hecha desde el árbol (con «Deshacer» por si fue sin querer)
+function hecha(el) {
+  const t = O.task(el.dataset.ahecha); if (!t || el.classList.contains('ok')) return;
+  el.classList.add('ok'); el.closest('.an-t').classList.add('hecha');
+  setTimeout(() => {
+    const antes = O.snap(t); t.status = 'done'; t.doneAt = O.today();
+    O.save(); S._keepScroll = true; O.render(); O.afterChange(t, antes);
+    O.toast('¡Hecha! ✓');
+  }, 380);
+}
 
 window.__arbol = { vista: arbol, init };   // también como modo del Calendario (Foco · Semana · Árbol · Clientes)
 // Se engancha a la vista Clientes como un modo más
