@@ -143,7 +143,10 @@ function applyCloud(d){
   if (d.hours) S.hours = d.hours;
   if (d.ai) S.ai = d.ai;
   S.picks = d.picks || {};
-  S.tasks.forEach(t => { if (t.cu && S.picks[t.id]) t.today = S.picks[t.id]; });
+  // tareas de ClickUp: manda lo guardado en la nube; si allí ya no está marcada (la quitaste o la moviste en otro dispositivo), aquí también se quita.
+  // Antes solo se ponía y nunca se quitaba, y un dispositivo con la app abierta volvía a subir la fecha vieja.
+  const lim = iso(addDays(new Date(), -7));
+  S.tasks.forEach(t => { if (!t.cu) return; if (S.picks[t.id]) t.today = S.picks[t.id]; else if (t.today && t.today >= lim) t.today = null; });
   const tokenChanged = (d.token || '') !== (S.cu.token || '');
   if (tokenChanged && !d.token){ S.cu = CU_DEFAULT(); S.tasks = S.tasks.filter(t => !t.cu); }
   lastSent = JSON.stringify({...cloudData(), token: d.token || ''});
