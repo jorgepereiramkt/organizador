@@ -275,6 +275,7 @@ document.addEventListener('click', e => {
   const mas = e.target.closest('[data-amas]'); if (mas) { const [cid, k] = mas.dataset.amas.split('|'); return abreForm(cid, k || 'hoy'); }
   if (e.target.closest('.ar-form')) return;
   const hc = e.target.closest('[data-ahecha]'); if (hc) return hecha(hc);
+  const fo = e.target.closest('[data-abfold]'); if (fo) { const k = fo.dataset.abfold; bPleg.has(k) ? bPleg.delete(k) : bPleg.add(k); lsSet('jp-arbol-bloques-fold', [...bPleg]); return O.render(); }
   if (e.target.closest('[data-abpleg]')) { bloquesPleg = !bloquesPleg; lsSet('jp-arbol-bloques-pleg', bloquesPleg); return O.render(); }
   const bq = e.target.closest('[data-abquita]'); if (bq) { const t = O.task(bq.dataset.abquita); if (!t) return; const antes = O.snap(t); delete S.slots[t.id]; t.today = O.today(); O.save(); O.render(); O.afterChange(t, antes); return O.toast('Fuera del bloque · sigue para hoy'); }
   const t = e.target.closest('[data-atask]'); if (t) { O.openEditor && O.openEditor(t.dataset.atask); return; }
@@ -298,6 +299,8 @@ function hecha(el) {
 
 // ----- ⏱ bloques de trabajo de hoy (los que creas en la Semana), a la izquierda: arrastra tareas a cada bloque -----
 let bloquesPleg = lsGet('jp-arbol-bloques-pleg', false);
+const bPleg = new Set(lsGet('jp-arbol-bloques-fold', []));   // bloques plegados (por hora de inicio)
+// mientras arrastras, el panel se queda en solo las cabeceras de cada bloque para que se puedan ver y soltar en todos
 const bloques = () => (O.bloquesHoy ? O.bloquesHoy() : []);
 function panelBloques() {
   const bl = bloques(); if (!bl.length) return `<div class="ar-bloques pleg vacio" title="Crea bloques de trabajo en Calendario → Semana y aparecerán aquí">⏱ Hoy no tienes bloques de trabajo · créalos en la Semana</div>`;
@@ -305,9 +308,9 @@ function panelBloques() {
   return `<aside class="ar-bloques${mover ? ' arrastrando' : ''}" aria-label="Bloques de trabajo de hoy">
     <header><b>⏱ Bloques de hoy</b><button type="button" data-abpleg aria-label="Plegar" title="Plegar">‹</button></header>
     ${bl.map((b, bi) => `<section class="ab${mover ? ' destino' : ''}" data-adrop="bloque|${esc(b.at)}">
-      <h4>${esc(b.label)}<span>${esc(b.name || 'Trabajo')}</span><i>${b.tasks.length}${b.hechas ? ' · ✓' + b.hechas : ''}</i></h4>
-      ${bi === 0 && O.arranqueHtml ? O.arranqueHtml() : ''}
-      ${b.tasks.map(t => { const c = O.client(O.cliEf(t)); return `<div class="ab-t" data-atask="${esc(t.id)}" style="--c:${c ? O.clientColor(c) : '#999'}"><i class="ar-chk" data-ahecha="${esc(t.id)}" role="checkbox" aria-checked="false" aria-label="Marcar como hecha" title="Marcar como hecha"></i><span>${esc(t.title)}<small>${c ? esc(c.name) : ''}</small></span><button type="button" class="ab-x" data-abquita="${esc(t.id)}" aria-label="Sacar del bloque" title="Sacar del bloque">✕</button></div>`; }).join('') || (bi === 0 && O.arranqueHtml && O.arranqueHtml() ? '' : '<p class="ab-vacio">Arrastra aquí tareas del árbol</p>')}
+      <h4 data-abfold="${esc(b.at)}" title="${bPleg.has(b.at) ? 'Desplegar' : 'Plegar'} este bloque">${bPleg.has(b.at) || mover ? '▸' : '▾'} ${esc(b.label)}<span>${esc(b.name || 'Trabajo')}</span><i>${b.tasks.length}${b.hechas ? ' · ✓' + b.hechas : ''}</i></h4>
+      ${mover ? '<p class="ab-vacio ab-suelta">Suelta aquí</p>' : bPleg.has(b.at) ? '' : `${bi === 0 && O.arranqueHtml ? O.arranqueHtml() : ''}
+      ${b.tasks.map(t => { const c = O.client(O.cliEf(t)); return `<div class="ab-t" data-atask="${esc(t.id)}" style="--c:${c ? O.clientColor(c) : '#999'}"><i class="ar-chk" data-ahecha="${esc(t.id)}" role="checkbox" aria-checked="false" aria-label="Marcar como hecha" title="Marcar como hecha"></i><span>${esc(t.title)}<small>${c ? esc(c.name) : ''}</small></span><button type="button" class="ab-x" data-abquita="${esc(t.id)}" aria-label="Sacar del bloque" title="Sacar del bloque">✕</button></div>`; }).join('') || (bi === 0 && O.arranqueHtml && O.arranqueHtml() ? '' : '<p class="ab-vacio">Arrastra aquí tareas del árbol</p>')}`}
     </section>`).join('')}
   </aside>`;
 }
