@@ -1599,6 +1599,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-buildday]'
 // Bloques de trabajo de hoy (para colocar tareas desde el editor, sin arrastrar)
 O.todayBlocks = () => buildDay(O.today(), planDay === O.today() ? lastEvents : []).filter(i => i.kind === 'work').map(b => ({at: b.at, label: `${toHM(b.start)} – ${toHM(b.end)}`}));
 // Bloques de trabajo de hoy con sus tareas (para el panel del Árbol)
+O.arranqueHtml = d => arranqueFoco(d || O.today());   // las tareas fijas de cada día (Arranque), para el primer bloque del Árbol
 O.bloquesHoy = () => {
   const hoy = O.today(), ev = weekEv[hoy] || (planDay === hoy ? lastEvents : []);
   const its = buildDay(hoy, ev || []);

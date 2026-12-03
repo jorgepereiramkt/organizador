@@ -304,9 +304,10 @@ function panelBloques() {
   if (bloquesPleg) return `<button type="button" class="ar-bloques pleg" data-abpleg title="Ver tus bloques de trabajo de hoy">⏱ ${bl.length} bloque${bl.length === 1 ? '' : 's'}</button>`;
   return `<aside class="ar-bloques${mover ? ' arrastrando' : ''}" aria-label="Bloques de trabajo de hoy">
     <header><b>⏱ Bloques de hoy</b><button type="button" data-abpleg aria-label="Plegar" title="Plegar">‹</button></header>
-    ${bl.map(b => `<section class="ab${mover ? ' destino' : ''}" data-adrop="bloque|${esc(b.at)}">
+    ${bl.map((b, bi) => `<section class="ab${mover ? ' destino' : ''}" data-adrop="bloque|${esc(b.at)}">
       <h4>${esc(b.label)}<span>${esc(b.name || 'Trabajo')}</span><i>${b.tasks.length}${b.hechas ? ' · ✓' + b.hechas : ''}</i></h4>
-      ${b.tasks.map(t => { const c = O.client(O.cliEf(t)); return `<div class="ab-t" data-atask="${esc(t.id)}" style="--c:${c ? O.clientColor(c) : '#999'}"><i class="ar-chk" data-ahecha="${esc(t.id)}" role="checkbox" aria-checked="false" aria-label="Marcar como hecha" title="Marcar como hecha"></i><span>${esc(t.title)}<small>${c ? esc(c.name) : ''}</small></span><button type="button" class="ab-x" data-abquita="${esc(t.id)}" aria-label="Sacar del bloque" title="Sacar del bloque">✕</button></div>`; }).join('') || '<p class="ab-vacio">Arrastra aquí tareas del árbol</p>'}
+      ${bi === 0 && O.arranqueHtml ? O.arranqueHtml() : ''}
+      ${b.tasks.map(t => { const c = O.client(O.cliEf(t)); return `<div class="ab-t" data-atask="${esc(t.id)}" style="--c:${c ? O.clientColor(c) : '#999'}"><i class="ar-chk" data-ahecha="${esc(t.id)}" role="checkbox" aria-checked="false" aria-label="Marcar como hecha" title="Marcar como hecha"></i><span>${esc(t.title)}<small>${c ? esc(c.name) : ''}</small></span><button type="button" class="ab-x" data-abquita="${esc(t.id)}" aria-label="Sacar del bloque" title="Sacar del bloque">✕</button></div>`; }).join('') || (bi === 0 && O.arranqueHtml && O.arranqueHtml() ? '' : '<p class="ab-vacio">Arrastra aquí tareas del árbol</p>')}
     </section>`).join('')}
   </aside>`;
 }
