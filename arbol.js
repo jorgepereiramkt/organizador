@@ -113,7 +113,7 @@ function arbol(enCal) {
         lin += `<path d="M${PAD + x1} ${by + y1} C${PAD + m} ${by + y1} ${PAD + m} ${by + y2} ${PAD + x2} ${by + y2}" stroke="${col}" ${punt ? 'stroke-dasharray="4 4"' : 'opacity=".8"'}/>`; }
       for (const n of b.nodos) {
         const L = PAD + n.x, T = by + n.y;
-        if (n.tipo === 't') html += `<button type="button" class="an an-t${n.pas ? ' pas izq' : n.hoy ? ' hoy izq' : ' der'}${n.t.id === mover ? ' moviendo' : ''}" data-atask="${esc(n.t.id)}" style="left:${L}px;top:${T}px;width:${W.t}px;--c:${n.col};--cc:${n.cc || n.col}" title="${esc(n.t.title)}"><i class="ar-chk" data-ahecha="${esc(n.t.id)}" role="checkbox" aria-checked="false" aria-label="Marcar como hecha" title="Marcar como hecha"></i><span>${n.hoy ? '☀️ ' : ''}${n.pas ? `<em>${esc(O.dayLabel(diaPlan(n.t)))}</em> ` : ''}${esc(n.t.title)}</span></button>`;
+        if (n.tipo === 't') html += `<button type="button" class="an an-t${n.pas ? ' pas izq' : n.hoy ? ' hoy izq' : ' der'}${n.t.id === mover ? ' moviendo' : ''}" data-atask="${esc(n.t.id)}" style="left:${L}px;top:${T}px;width:${W.t}px;--c:${n.col};--cc:${n.cc || n.col}" title="${esc(n.t.title)}"><i class="ar-chk" data-ahecha="${esc(n.t.id)}" role="checkbox" aria-checked="false" aria-label="Marcar como hecha" title="Marcar como hecha"></i><span>${enBloque(n.t) ? `<em class="ab-tag">⏱ ${esc(enBloque(n.t))}</em> ` : ''}${n.hoy ? '☀️ ' : ''}${n.pas ? `<em>${esc(O.dayLabel(diaPlan(n.t)))}</em> ` : ''}${esc(n.t.title)}</span></button>`;
         else if (n.tipo === 'c') html += `<button type="button" class="an an-2${n.pleg ? ' pleg' : ''}" data-anodo="${esc(n.id)}" style="left:${L}px;top:${T}px;width:${W.c}px;--c:${n.col}"><b>${esc(n.txt)}</b><small>${esc(n.sub)}</small>${n.pleg ? '<i>＋</i>' : ''}</button>
           <button type="button" class="ar-mas izq" data-amas="${esc(n.cid)}|hoy" style="left:${L - 15}px;top:${T}px;--cc:${n.col}" title="Añadir tarea para hoy" aria-label="Añadir tarea para hoy">＋</button>
           <button type="button" class="ar-mas der" data-amas="${esc(n.cid)}|resto" style="left:${L + W.c - 15}px;top:${T}px" title="Añadir tarea para más adelante" aria-label="Añadir tarea para más adelante">＋</button>`;
@@ -142,7 +142,8 @@ function arbol(enCal) {
   const altoT2 = y + 20;
   return `<div class="arbol${mover ? ' arrastrando' : ''}" id="arbol"><div class="ar-lienzo" id="arLienzo" style="width:${anchoT}px;height:${altoT2}px">
       <svg class="ar-lineas" width="${anchoT}" height="${altoT2}" fill="none" stroke-width="2">${lin}</svg>${html}</div>
-    ${mover ? '<div class="ar-aviso">Suéltala en una urgencia de «Hoy» o de «Futuras» de su cliente</div>' : ''}
+    ${panelBloques()}
+    ${mover ? '<div class="ar-aviso">Suéltala en una urgencia de «Hoy» o de «Futuras» de su cliente, o en un bloque de trabajo</div>' : ''}
     <div class="ar-ctrl"><button type="button" class="ar-nueva" data-amas="" aria-label="Añadir tarea" title="Añadir tarea">＋</button><button type="button" data-azoom="1.25" aria-label="Acercar">🔍</button><button type="button" data-azoom="0.8" aria-label="Alejar">－</button><button type="button" data-acentra aria-label="Ver todo">⤢</button>
       <button type="button" data-apleg="todo" title="Plegar todos los clientes">➖</button><button type="button" data-apleg="no" title="Desplegar todo">🌳</button></div>
     <div class="ar-form" id="arForm" hidden></div></div>`;
@@ -188,7 +189,8 @@ function aplica() { const l = document.getElementById('arLienzo'); if (l && vist
 function centra() {
   const a = document.getElementById('arbol'), l = document.getElementById('arLienzo'); if (!a || !l) return;
   const Wd = a.clientWidth, w = l.offsetWidth, z = Math.max(0.45, Math.min(1, Wd / w));
-  vista = { x: Math.max(4, (Wd - w * z) / 2), y: 4, z }; aplica();
+  const pb = a.querySelector('.ar-bloques:not(.pleg)'), ix = pb ? pb.offsetWidth + 20 : 4;   // que el panel de bloques no tape el árbol al empezar
+  vista = { x: Math.max(ix, (Wd - w * z) / 2), y: 4, z }; aplica();
 }
 function zoomEn(f, cx, cy) { const z = Math.max(0.2, Math.min(2.5, vista.z * f)), k = z / vista.z; vista = { x: cx - (cx - vista.x) * k, y: cy - (cy - vista.y) * k, z }; aplica(); }
 let arr = null;   // arrastre de una tarea
@@ -197,12 +199,13 @@ function init() {
   if (!vista) centra(); else aplica();
   const ptrs = new Map(); let pin = null;
   a.addEventListener('pointerdown', e => {
-    if (e.target.closest('.ar-ctrl, .ar-form, .ar-mas, .ar-chk')) return;
+    if (e.target.closest('.ar-ctrl, .ar-form, .ar-mas, .ar-chk, .ab-x, [data-abpleg]')) return;
     const t = e.target.closest('[data-atask]');
-    if (t && e.isPrimary && !ptrs.size) { arr = { id: t.dataset.atask, x: e.clientX, y: e.clientY, on: false, txt: t.textContent.trim(), pid: e.pointerId };
+    if (t && e.isPrimary && !ptrs.size) { arr = { id: t.dataset.atask, x: e.clientX, y: e.clientY, on: false, txt: (O.task(t.dataset.atask) || {}).title || t.textContent.trim(), pid: e.pointerId };
       // con el dedo el navegador «engancha» el dedo a la tarjeta; al redibujar el árbol esa tarjeta desaparece y el iPad daba el arrastre por cancelado.
       // Se engancha a la página entera (que no se redibuja) para que el arrastre siga hasta que sueltes.
       try { document.documentElement.setPointerCapture(e.pointerId); } catch (_) {} return; }
+    if (e.target.closest('.ar-bloques')) return;   // el panel de bloques tiene su propio scroll
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); a._mov = false;
     if (ptrs.size === 2) { arr = null; const [p, q] = [...ptrs.values()]; pin = { d: Math.hypot(p.x - q.x, p.y - q.y), z: vista.z }; }
   });
@@ -217,7 +220,7 @@ function init() {
   const fin = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pin = null; };
   a.addEventListener('pointerup', fin); a.addEventListener('pointercancel', fin);
   a.addEventListener('click', e => { if (a._mov) { e.stopPropagation(); e.preventDefault(); a._mov = false; } }, true);
-  a.addEventListener('wheel', e => { if (e.target.closest('.ar-form')) return; e.preventDefault(); const rc = a.getBoundingClientRect();
+  a.addEventListener('wheel', e => { if (e.target.closest('.ar-form, .ar-bloques')) return; e.preventDefault(); const rc = a.getBoundingClientRect();
     if (e.ctrlKey || e.metaKey) zoomEn(e.deltaY < 0 ? 1.1 : 0.91, e.clientX - rc.left, e.clientY - rc.top);
     else { vista.x -= e.deltaX; vista.y -= e.deltaY; aplica(); } }, { passive: false });
   a.addEventListener('gesturestart', e => e.preventDefault());
@@ -252,6 +255,12 @@ document.addEventListener('pointerup', sueltaFin); document.addEventListener('po
 addEventListener('touchend', () => { if (arr && arr.on) setTimeout(() => sueltaFin({ type: 'touchend' }), 30); }, true);   // respaldo en el iPad
 function suelta(id, destino) {
   const t = O.task(id); if (!t) return O.render();
+  if (destino.startsWith('bloque|')) {   // a un bloque de trabajo de hoy
+    const at = destino.slice(7), antes = O.snap(t), hoy = O.today();
+    S.slots[t.id] = { day: hoy, at }; t.today = hoy;
+    O.save(); O.render(); O.afterChange(t, antes);
+    const b = bloques().find(x => x.at === at); return O.toast(`⏱ Al bloque ${b ? b.label : at}`);
+  }
   const [cid, resto] = destino.split('|'), [k, u] = (resto || '').split(':');
   if (cid !== O.cliEf(t)) { O.toast('Solo puedes moverla dentro de su cliente'); return O.render(); }
   const antes = O.snap(t), hoy = O.today();
@@ -266,6 +275,8 @@ document.addEventListener('click', e => {
   const mas = e.target.closest('[data-amas]'); if (mas) { const [cid, k] = mas.dataset.amas.split('|'); return abreForm(cid, k || 'hoy'); }
   if (e.target.closest('.ar-form')) return;
   const hc = e.target.closest('[data-ahecha]'); if (hc) return hecha(hc);
+  if (e.target.closest('[data-abpleg]')) { bloquesPleg = !bloquesPleg; lsSet('jp-arbol-bloques-pleg', bloquesPleg); return O.render(); }
+  const bq = e.target.closest('[data-abquita]'); if (bq) { const t = O.task(bq.dataset.abquita); if (!t) return; const antes = O.snap(t); delete S.slots[t.id]; t.today = O.today(); O.save(); O.render(); O.afterChange(t, antes); return O.toast('Fuera del bloque · sigue para hoy'); }
   const t = e.target.closest('[data-atask]'); if (t) { O.openEditor && O.openEditor(t.dataset.atask); return; }
   const n = e.target.closest('[data-anodo]'); if (n) { const id = n.dataset.anodo; plegados.has(id) ? plegados.delete(id) : plegados.add(id); lsSet('jp-arbol-pleg2', [...plegados]); return O.render(); }
   const zb = e.target.closest('[data-azoom]'); if (zb) { const a = document.getElementById('arbol'); return zoomEn(+zb.dataset.azoom, a.clientWidth / 2, a.clientHeight / 2); }
@@ -277,13 +288,29 @@ document.addEventListener('click', e => {
 // ✓ marcar como hecha desde el árbol (con «Deshacer» por si fue sin querer)
 function hecha(el) {
   const t = O.task(el.dataset.ahecha); if (!t || el.classList.contains('ok')) return;
-  el.classList.add('ok'); el.closest('.an-t').classList.add('hecha');
+  el.classList.add('ok'); (el.closest('.an-t, .ab-t') || el).classList.add('hecha');
   setTimeout(() => {
     const antes = O.snap(t); t.status = 'done'; t.doneAt = O.today();
     O.save(); S._keepScroll = true; O.render(); O.afterChange(t, antes);
     O.toast('¡Hecha! ✓');
   }, 380);
 }
+
+// ----- ⏱ bloques de trabajo de hoy (los que creas en la Semana), a la izquierda: arrastra tareas a cada bloque -----
+let bloquesPleg = lsGet('jp-arbol-bloques-pleg', false);
+const bloques = () => (O.bloquesHoy ? O.bloquesHoy() : []);
+function panelBloques() {
+  const bl = bloques(); if (!bl.length) return '';
+  if (bloquesPleg) return `<button type="button" class="ar-bloques pleg" data-abpleg title="Ver tus bloques de trabajo de hoy">⏱ ${bl.length} bloque${bl.length === 1 ? '' : 's'}</button>`;
+  return `<aside class="ar-bloques${mover ? ' arrastrando' : ''}" aria-label="Bloques de trabajo de hoy">
+    <header><b>⏱ Bloques de hoy</b><button type="button" data-abpleg aria-label="Plegar" title="Plegar">‹</button></header>
+    ${bl.map(b => `<section class="ab${mover ? ' destino' : ''}" data-adrop="bloque|${esc(b.at)}">
+      <h4>${esc(b.label)}<span>${esc(b.name || 'Trabajo')}</span><i>${b.tasks.length}${b.hechas ? ' · ✓' + b.hechas : ''}</i></h4>
+      ${b.tasks.map(t => { const c = O.client(O.cliEf(t)); return `<div class="ab-t" data-atask="${esc(t.id)}" style="--c:${c ? O.clientColor(c) : '#999'}"><i class="ar-chk" data-ahecha="${esc(t.id)}" role="checkbox" aria-checked="false" aria-label="Marcar como hecha" title="Marcar como hecha"></i><span>${esc(t.title)}<small>${c ? esc(c.name) : ''}</small></span><button type="button" class="ab-x" data-abquita="${esc(t.id)}" aria-label="Sacar del bloque" title="Sacar del bloque">✕</button></div>`; }).join('') || '<p class="ab-vacio">Arrastra aquí tareas del árbol</p>'}
+    </section>`).join('')}
+  </aside>`;
+}
+const enBloque = t => { const sl = (S.slots || {})[t.id]; return sl && sl.day === O.today() ? sl.at : null; };
 
 window.__arbol = { vista: arbol, init };   // también como modo del Calendario (Foco · Semana · Árbol · Clientes)
 // Se engancha a la vista Clientes como un modo más

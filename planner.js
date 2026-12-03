@@ -1598,6 +1598,13 @@ bdlg.addEventListener('close', () => { if (S.view === 'dia') O.render(); });
 document.addEventListener('click', e => { if (e.target.closest('[data-buildday]')) openBuild(planDay); });
 // Bloques de trabajo de hoy (para colocar tareas desde el editor, sin arrastrar)
 O.todayBlocks = () => buildDay(O.today(), planDay === O.today() ? lastEvents : []).filter(i => i.kind === 'work').map(b => ({at: b.at, label: `${toHM(b.start)} – ${toHM(b.end)}`}));
+// Bloques de trabajo de hoy con sus tareas (para el panel del Árbol)
+O.bloquesHoy = () => {
+  const hoy = O.today(), ev = weekEv[hoy] || (planDay === hoy ? lastEvents : []);
+  const its = buildDay(hoy, ev || []);
+  return its.filter(i => i.kind === 'work').map(b => ({ at: b.at, start: b.start, end: b.end, name: b.bname || '', label: `${toHM(b.start)} – ${toHM(b.end)}`,
+    tasks: wkTasks(hoy, b, its).filter(t => t.status !== 'done' && !t.ia), hechas: wkTasks(hoy, b, its).filter(t => t.status === 'done').length }));
+};
 O.connectDriveInbox = connectDriveInbox;
 O.inboxStatus = () => { const ib = P().inbox; if (P().bridge) return {email: 'puente', ok: true}; if (!ib || ib.type !== 'drive') return null; const tk = tokens[ib.email + '|drive']; return {email: ib.email, ok: !!(tk && tk.exp > Date.now() + 60e3)}; };
 async function refresh(){
