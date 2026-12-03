@@ -300,7 +300,7 @@ function hecha(el) {
 let bloquesPleg = lsGet('jp-arbol-bloques-pleg', false);
 const bloques = () => (O.bloquesHoy ? O.bloquesHoy() : []);
 function panelBloques() {
-  const bl = bloques(); if (!bl.length) return '';
+  const bl = bloques(); if (!bl.length) return `<div class="ar-bloques pleg vacio" title="Crea bloques de trabajo en Calendario → Semana y aparecerán aquí">⏱ Hoy no tienes bloques de trabajo · créalos en la Semana</div>`;
   if (bloquesPleg) return `<button type="button" class="ar-bloques pleg" data-abpleg title="Ver tus bloques de trabajo de hoy">⏱ ${bl.length} bloque${bl.length === 1 ? '' : 's'}</button>`;
   return `<aside class="ar-bloques${mover ? ' arrastrando' : ''}" aria-label="Bloques de trabajo de hoy">
     <header><b>⏱ Bloques de hoy</b><button type="button" data-abpleg aria-label="Plegar" title="Plegar">‹</button></header>
